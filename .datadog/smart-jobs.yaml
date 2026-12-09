@@ -1,0 +1,35 @@
+# Smart Jobs configuration for SQLAlchemy's PostgreSQL dialect tests,
+# test/dialect/postgresql. Each test copy runs its own PostgreSQL 16, set up
+# as README.unittests.rst asks: user scott, password tiger, database test,
+# the schemas test_schema and test_schema_2, the hstore and citext
+# extensions, and max_prepared_transactions 10. The tests reach it at
+# 127.0.0.1:5432 through --dburi.
+# system_packages is empty, so no C compiler is added for the Cython
+# extensions, and the tests don't require them (REQUIRE_SQLALCHEMY_CEXT 0).
+python:
+  extras: [asyncio, postgresql-psycopg2binary]
+  system_packages: []
+pytest:
+  test_paths: [test/dialect/postgresql]
+  args: [--dburi, "postgresql+psycopg2://scott:tiger@127.0.0.1:5432/test", -m, "not memory_intensive and not mypy and not timing_intensive"]
+env:
+  variables: {REQUIRE_SQLALCHEMY_CEXT: "0"}
+services:
+  containers:
+    postgres:
+      image: postgres:16
+      env: {POSTGRES_USER: scott, POSTGRES_PASSWORD: tiger, POSTGRES_DB: test}
+      ports: [5432]
+      command: [-c, max_prepared_transactions=10]
+      health: pg_isready -U scott -d test -h 127.0.0.1
+      setup: psql -U scott -d test -c 'CREATE SCHEMA test_schema; CREATE SCHEMA test_schema_2; CREATE EXTENSION hstore; CREATE EXTENSION citext'
+# The repository's Smart Jobs knobs.
+smartjob:
+  pytest: "python -m pytest -n 1 -p no:cacheprovider"
+  tests: "test/dialect/postgresql -n auto -p no:cacheprovider"
+  imports: "typing_extensions, pytest, ddtrace"
+  preload: [execnet]
+  nodes: 6
+  tia: "off"
+  counter: fixed
+  run_deadline: 8m
