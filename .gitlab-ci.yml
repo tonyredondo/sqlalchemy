@@ -1,4 +1,4 @@
-# Jobs for the Smart Jobs executor's end-to-end test (e2e-7). Each pipeline the test triggers carries some of these
+# Jobs for the Smart Jobs executor's end-to-end test (e2e-8). Each pipeline the test triggers carries some of these
 # jobs, each one exactly as written here, so that the executor finds it in this commit's own CI.
 stages:
 - test
@@ -6,10 +6,10 @@ stages:
 sqlalchemy-postgresql:
   stage: test
   tags:
-  - smartjob-e2e7-tests
+  - smartjob-e2e8-tests
   timeout: 20 minutes
   variables:
-    GIT_CLONE_PATH: $CI_BUILDS_DIR/smartjob-e2e7-jobs/sqlalchemy-postgresql
+    GIT_CLONE_PATH: $CI_BUILDS_DIR/smartjob-e2e8-jobs/sqlalchemy-postgresql
     CI_DEFAULT_BRANCH: main
     GIT_STRATEGY: fetch
     GIT_DEPTH: '20'
@@ -25,7 +25,7 @@ sqlalchemy-postgresql:
 generic-smoke:
   stage: test
   tags:
-  - smartjob-e2e7-generic
+  - smartjob-e2e8-generic
   timeout: 10 minutes
   image: python:3.12-slim
   variables:
@@ -38,7 +38,7 @@ generic-smoke:
 tests-fallback:
   stage: test
   tags:
-  - smartjob-e2e7-fallback
+  - smartjob-e2e8-fallback
   timeout: 10 minutes
   image: python:3.12-slim
   variables:
@@ -57,25 +57,25 @@ tests-fallback:
 after-script-fails:
   stage: test
   tags:
-  - smartjob-e2e7-tests
+  - smartjob-e2e8-tests
   timeout: 10 minutes
   image: python:3.12-slim
   variables:
-    GIT_CLONE_PATH: $CI_BUILDS_DIR/smartjob-e2e7-jobs/after-script-fails
+    GIT_CLONE_PATH: $CI_BUILDS_DIR/smartjob-e2e8-jobs/after-script-fails
     CI_DEFAULT_BRANCH: main
     GIT_STRATEGY: fetch
     GIT_DEPTH: '20'
     AFTER_SCRIPT_IGNORE_ERRORS: 'false'
   script:
-  - 'python -c ''print("e2e7 plain run: after-script-fails, its script passes")'''
+  - 'python -c ''print("e2e8 plain run: after-script-fails, its script passes")'''
   after_script:
-  - 'echo "e2e7: the after_script fails on purpose"'
+  - 'echo "e2e8: the after_script fails on purpose"'
   - exit 1
 
 cancel-me:
   stage: test
   tags:
-  - smartjob-e2e7-generic
+  - smartjob-e2e8-generic
   timeout: 10 minutes
   image: python:3.12-slim
   variables:
@@ -85,3 +85,58 @@ cancel-me:
   script:
   - echo "the kit cancels this job while it sleeps"
   - sleep 600
+
+upload-untracked:
+  stage: test
+  tags:
+  - smartjob-e2e8-tests
+  timeout: 20 minutes
+  variables:
+    GIT_CLONE_PATH: $CI_BUILDS_DIR/smartjob-e2e8-jobs/upload-untracked
+    CI_DEFAULT_BRANCH: main
+    GIT_STRATEGY: fetch
+    GIT_DEPTH: '20'
+    E2E8_OUTPUTS: smartjob
+  script:
+  - echo "smartjob executor runs this job as a Smart Job; this script never runs"
+  artifacts:
+    when: always
+    untracked: true
+    paths:
+    - $E2E8_OUTPUTS/
+
+dotenv-generic:
+  stage: test
+  tags:
+  - smartjob-e2e8-generic
+  timeout: 10 minutes
+  image: python:3.12-slim
+  variables:
+    CI_DEFAULT_BRANCH: main
+    GIT_STRATEGY: fetch
+    GIT_DEPTH: '20'
+  script:
+  - mkdir -p out && echo ok > out/dotenv.txt
+  - echo E2E8_DOTENV=ok > build.env
+  artifacts:
+    paths:
+    - out/
+    reports:
+      dotenv: build.env
+
+junit-only:
+  stage: test
+  tags:
+  - smartjob-e2e8-generic
+  timeout: 10 minutes
+  image: python:3.12-slim
+  variables:
+    CI_DEFAULT_BRANCH: main
+    GIT_STRATEGY: fetch
+    GIT_DEPTH: '20'
+  script:
+  - mkdir -p reports
+  - echo '<testsuite name="e2e8" tests="1" failures="0"><testcase classname="e2e8" name="junit_only_passes"/></testsuite>' > reports/junit.xml
+  artifacts:
+    reports:
+      junit: reports/junit.xml
