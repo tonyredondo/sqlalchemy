@@ -1,0 +1,87 @@
+# Jobs for the Smart Jobs executor's end-to-end test (e2e-7). Each pipeline the test triggers carries some of these
+# jobs, each one exactly as written here, so that the executor finds it in this commit's own CI.
+stages:
+- test
+
+sqlalchemy-postgresql:
+  stage: test
+  tags:
+  - smartjob-e2e7-tests
+  timeout: 20 minutes
+  variables:
+    GIT_CLONE_PATH: $CI_BUILDS_DIR/smartjob-e2e7-jobs/sqlalchemy-postgresql
+    CI_DEFAULT_BRANCH: main
+    GIT_STRATEGY: fetch
+    GIT_DEPTH: '20'
+  script:
+  - echo "smartjob executor runs this job as a Smart Job; this script never runs"
+  artifacts:
+    when: always
+    paths:
+    - smartjob/
+    reports:
+      junit: smartjob/junit.xml
+
+generic-smoke:
+  stage: test
+  tags:
+  - smartjob-e2e7-generic
+  timeout: 10 minutes
+  image: python:3.12-slim
+  variables:
+    CI_DEFAULT_BRANCH: main
+    GIT_STRATEGY: fetch
+    GIT_DEPTH: '20'
+  script:
+  - python -c 'import sys, platform; print(sys.version, platform.machine())'
+
+tests-fallback:
+  stage: test
+  tags:
+  - smartjob-e2e7-fallback
+  timeout: 10 minutes
+  image: python:3.12-slim
+  variables:
+    CI_DEFAULT_BRANCH: main
+    GIT_STRATEGY: fetch
+    GIT_DEPTH: '20'
+  script:
+  - python -c 'import importlib.util, sys; sys.path.insert(0, "lib"); s = importlib.util.find_spec("sqlalchemy"); print("sqlalchemy at", s.origin); assert s.origin.endswith("lib/sqlalchemy/__init__.py")'
+  - mkdir -p out && echo ok > out/fallback.txt
+  artifacts:
+    when: always
+    paths:
+    - out/
+    - smartjob/
+
+after-script-fails:
+  stage: test
+  tags:
+  - smartjob-e2e7-tests
+  timeout: 10 minutes
+  image: python:3.12-slim
+  variables:
+    GIT_CLONE_PATH: $CI_BUILDS_DIR/smartjob-e2e7-jobs/after-script-fails
+    CI_DEFAULT_BRANCH: main
+    GIT_STRATEGY: fetch
+    GIT_DEPTH: '20'
+    AFTER_SCRIPT_IGNORE_ERRORS: 'false'
+  script:
+  - 'python -c ''print("e2e7 plain run: after-script-fails, its script passes")'''
+  after_script:
+  - 'echo "e2e7: the after_script fails on purpose"'
+  - exit 1
+
+cancel-me:
+  stage: test
+  tags:
+  - smartjob-e2e7-generic
+  timeout: 10 minutes
+  image: python:3.12-slim
+  variables:
+    CI_DEFAULT_BRANCH: main
+    GIT_STRATEGY: fetch
+    GIT_DEPTH: '20'
+  script:
+  - echo "the kit cancels this job while it sleeps"
+  - sleep 600
