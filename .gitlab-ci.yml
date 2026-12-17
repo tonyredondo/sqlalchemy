@@ -1,8 +1,13 @@
 # Jobs for the Smart Jobs executor's end-to-end test (e2e-8). Each pipeline the test triggers carries some of these
 # jobs, each one exactly as written here, so that the executor finds it in this commit's own CI.
-# The Tests jobs (sqlalchemy-postgresql, upload-untracked, cancel-tests) launch their tests as run-test.yaml's job
-# test-3.12-ubuntu-22.04-x64-cext-greenlet does, its TOX_WORKERS included, so that detection binds each one to its own
-# job here, as it binds a CI job without a jobs list; .datadog/smart-jobs.yaml says what their Smart Jobs run.
+# sqlalchemy-postgresql, upload-untracked and cancel-tests run .datadog/smart-jobs.yaml's own pytest launch,
+# test/dialect/postgresql with its --dburi and -m, as a plain runner would: python:3.12 (gcc and libpq's headers,
+# for a source build), the test dependencies by name and version from the index, and PostgreSQL 16 as the
+# environment file's service, user scott, password tiger, database test, max_prepared_transactions 10, with its
+# setup's schemas and extensions in an init script the service writes before it starts, so that the script keeps no
+# setup line. The tests reach it by the service's host name, postgres, as GitLab Runner links it (a Smart Job's
+# copies give its name 127.0.0.1); the tests take lib/ from the checkout (test/conftest.py), without the C
+# extensions (REQUIRE_SQLALCHEMY_CEXT 0).
 stages:
 - test
 
@@ -11,17 +16,26 @@ sqlalchemy-postgresql:
   tags:
   - smartjob-e2e8-tests
   timeout: 20 minutes
-  image: python:3.12-slim
+  image: python:3.12
+  services:
+  - name: postgres:16
+    alias: postgres
+    command:
+    - sh
+    - -c
+    - printf '%s\n' 'CREATE SCHEMA test_schema;' 'CREATE SCHEMA test_schema_2;' 'CREATE EXTENSION hstore;' 'CREATE EXTENSION citext;' > /docker-entrypoint-initdb.d/sqlalchemy.sql && exec docker-entrypoint.sh postgres -c max_prepared_transactions=10
   variables:
     GIT_CLONE_PATH: $CI_BUILDS_DIR/smartjob-e2e8-jobs/sqlalchemy-postgresql
     CI_DEFAULT_BRANCH: main
     GIT_STRATEGY: fetch
     GIT_DEPTH: '20'
-    TOX_WORKERS: -n4
+    POSTGRES_USER: scott
+    POSTGRES_PASSWORD: tiger
+    POSTGRES_DB: test
+    REQUIRE_SQLALCHEMY_CEXT: '0'
   script:
-  - python -m pip install --upgrade pip
-  - pip install --upgrade nox setuptools
-  - nox -v -s github-cext-greenlet
+  - python -m pip install pytest==9.2.0 pytest-xdist==3.9.0 psycopg2-binary==2.9.13 greenlet==3.5.6 typing-extensions==4.16.0
+  - python -m pytest test/dialect/postgresql -n auto -p no:cacheprovider --dburi postgresql+psycopg2://scott:tiger@postgres:5432/test -m "not memory_intensive and not mypy and not timing_intensive"
   artifacts:
     when: always
     paths:
@@ -98,18 +112,27 @@ upload-untracked:
   tags:
   - smartjob-e2e8-tests
   timeout: 20 minutes
-  image: python:3.12-slim
+  image: python:3.12
+  services:
+  - name: postgres:16
+    alias: postgres
+    command:
+    - sh
+    - -c
+    - printf '%s\n' 'CREATE SCHEMA test_schema;' 'CREATE SCHEMA test_schema_2;' 'CREATE EXTENSION hstore;' 'CREATE EXTENSION citext;' > /docker-entrypoint-initdb.d/sqlalchemy.sql && exec docker-entrypoint.sh postgres -c max_prepared_transactions=10
   variables:
     GIT_CLONE_PATH: $CI_BUILDS_DIR/smartjob-e2e8-jobs/upload-untracked
     CI_DEFAULT_BRANCH: main
     GIT_STRATEGY: fetch
     GIT_DEPTH: '20'
     E2E8_OUTPUTS: smartjob
-    TOX_WORKERS: -n4
+    POSTGRES_USER: scott
+    POSTGRES_PASSWORD: tiger
+    POSTGRES_DB: test
+    REQUIRE_SQLALCHEMY_CEXT: '0'
   script:
-  - python -m pip install --upgrade pip
-  - pip install --upgrade nox setuptools
-  - nox -v -s github-cext-greenlet
+  - python -m pip install pytest==9.2.0 pytest-xdist==3.9.0 psycopg2-binary==2.9.13 greenlet==3.5.6 typing-extensions==4.16.0
+  - python -m pytest test/dialect/postgresql -n auto -p no:cacheprovider --dburi postgresql+psycopg2://scott:tiger@postgres:5432/test -m "not memory_intensive and not mypy and not timing_intensive"
   artifacts:
     when: always
     untracked: true
@@ -121,17 +144,26 @@ cancel-tests:
   tags:
   - smartjob-e2e8-tests
   timeout: 20 minutes
-  image: python:3.12-slim
+  image: python:3.12
+  services:
+  - name: postgres:16
+    alias: postgres
+    command:
+    - sh
+    - -c
+    - printf '%s\n' 'CREATE SCHEMA test_schema;' 'CREATE SCHEMA test_schema_2;' 'CREATE EXTENSION hstore;' 'CREATE EXTENSION citext;' > /docker-entrypoint-initdb.d/sqlalchemy.sql && exec docker-entrypoint.sh postgres -c max_prepared_transactions=10
   variables:
     GIT_CLONE_PATH: $CI_BUILDS_DIR/smartjob-e2e8-jobs/cancel-tests
     CI_DEFAULT_BRANCH: main
     GIT_STRATEGY: fetch
     GIT_DEPTH: '20'
-    TOX_WORKERS: -n4
+    POSTGRES_USER: scott
+    POSTGRES_PASSWORD: tiger
+    POSTGRES_DB: test
+    REQUIRE_SQLALCHEMY_CEXT: '0'
   script:
-  - python -m pip install --upgrade pip
-  - pip install --upgrade nox setuptools
-  - nox -v -s github-cext-greenlet
+  - python -m pip install pytest==9.2.0 pytest-xdist==3.9.0 psycopg2-binary==2.9.13 greenlet==3.5.6 typing-extensions==4.16.0
+  - python -m pytest test/dialect/postgresql -n auto -p no:cacheprovider --dburi postgresql+psycopg2://scott:tiger@postgres:5432/test -m "not memory_intensive and not mypy and not timing_intensive"
   artifacts:
     when: always
     paths:
