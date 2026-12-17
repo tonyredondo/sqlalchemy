@@ -1,5 +1,8 @@
 # Jobs for the Smart Jobs executor's end-to-end test (e2e-8). Each pipeline the test triggers carries some of these
 # jobs, each one exactly as written here, so that the executor finds it in this commit's own CI.
+# The Tests jobs (sqlalchemy-postgresql, upload-untracked, cancel-tests) launch their tests as run-test.yaml's job
+# test-3.12-ubuntu-22.04-x64-cext-greenlet does, its TOX_WORKERS included, so that detection binds each one to its own
+# job here, as it binds a CI job without a jobs list; .datadog/smart-jobs.yaml says what their Smart Jobs run.
 stages:
 - test
 
@@ -8,13 +11,17 @@ sqlalchemy-postgresql:
   tags:
   - smartjob-e2e8-tests
   timeout: 20 minutes
+  image: python:3.12-slim
   variables:
     GIT_CLONE_PATH: $CI_BUILDS_DIR/smartjob-e2e8-jobs/sqlalchemy-postgresql
     CI_DEFAULT_BRANCH: main
     GIT_STRATEGY: fetch
     GIT_DEPTH: '20'
+    TOX_WORKERS: -n4
   script:
-  - echo "smartjob executor runs this job as a Smart Job; this script never runs"
+  - python -m pip install --upgrade pip
+  - pip install --upgrade nox setuptools
+  - nox -v -s github-cext-greenlet
   artifacts:
     when: always
     paths:
@@ -91,19 +98,46 @@ upload-untracked:
   tags:
   - smartjob-e2e8-tests
   timeout: 20 minutes
+  image: python:3.12-slim
   variables:
     GIT_CLONE_PATH: $CI_BUILDS_DIR/smartjob-e2e8-jobs/upload-untracked
     CI_DEFAULT_BRANCH: main
     GIT_STRATEGY: fetch
     GIT_DEPTH: '20'
     E2E8_OUTPUTS: smartjob
+    TOX_WORKERS: -n4
   script:
-  - echo "smartjob executor runs this job as a Smart Job; this script never runs"
+  - python -m pip install --upgrade pip
+  - pip install --upgrade nox setuptools
+  - nox -v -s github-cext-greenlet
   artifacts:
     when: always
     untracked: true
     paths:
     - $E2E8_OUTPUTS/
+
+cancel-tests:
+  stage: test
+  tags:
+  - smartjob-e2e8-tests
+  timeout: 20 minutes
+  image: python:3.12-slim
+  variables:
+    GIT_CLONE_PATH: $CI_BUILDS_DIR/smartjob-e2e8-jobs/cancel-tests
+    CI_DEFAULT_BRANCH: main
+    GIT_STRATEGY: fetch
+    GIT_DEPTH: '20'
+    TOX_WORKERS: -n4
+  script:
+  - python -m pip install --upgrade pip
+  - pip install --upgrade nox setuptools
+  - nox -v -s github-cext-greenlet
+  artifacts:
+    when: always
+    paths:
+    - smartjob/
+    reports:
+      junit: smartjob/junit.xml
 
 dotenv-generic:
   stage: test
