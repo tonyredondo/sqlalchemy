@@ -5,6 +5,8 @@ jobs:
     python:
       extras: [asyncio, postgresql-psycopg2binary]
       system_packages: none
+      imports: "typing_extensions, pytest, ddtrace"
+      preload: [execnet]
     pytest:
       paths: [test/dialect/postgresql]
       args: [--dburi, "postgresql+psycopg2://scott:tiger@127.0.0.1:5432/test", -m, "not memory_intensive and not mypy and not timing_intensive"]
@@ -24,9 +26,6 @@ jobs:
           command: [-c, max_prepared_transactions=10]
           health: pg_isready -U scott -d test -h 127.0.0.1
           setup: psql -U scott -d test -c 'CREATE SCHEMA test_schema; CREATE SCHEMA test_schema_2; CREATE EXTENSION hstore; CREATE EXTENSION citext'
-    advanced:
-      imports: "typing_extensions, pytest, ddtrace"
-      preload: [execnet]
     nodes: 6
     skip_tests: "off"
     timeout: 8m
